@@ -1,42 +1,55 @@
-import { app } from "./app.js"
-import http from "http"
-import { Server } from "socket.io"
 
+import { app } from "./app.js";
+import http from "http";
+import { Server } from "socket.io";
 
-const server = http.createServer(app)
-
+const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
     origin: "*",
-    methods: ["GET", "POST"]
-  }
-})
+    methods: ["GET", "POST"],
+  },
+});
+
+const IDLE_TIMEOUT = 8000; 
+
+io.on("connection", (socket) => {
+  console.log("Socket connected:", socket.id);
+
+  let idleTimer;
+
+ 
+  const resetIdleTimer = () => {
+    clearTimeout(idleTimer);
+
+    idleTimer = setTimeout(() => {
+      console.log("Socket inactive for 8 seconds:", socket.id);
 
 
-io.on("connection", (server) => {
-  console.log("socket is connected ")
-  console.log("user connected", server.id)
-  server.on("send_messge", (data) => {
-    console.log("message", data)
+      socket.disconnect(true);
+    }, IDLE_TIMEOUT);
+  };
 
+  
+  resetIdleTimer();
 
-      setTimeout(() => {
-        io.close()
-      }, [8000])
+  socket.on("send_message", (data) => {
+    console.log("Message received:", data);
 
+    resetIdleTimer();
 
-    server.emit("recived_message", data)
-  })
-  server.on("dissconnect", (data) => {
-    console.log("user is disconnected", data.id)
-  })
-})
+    socket.emit("received_message", data);
+  });
 
+  socket.on("disconnect", (reason) => {
+    clearTimeout(idleTimer);
 
+    console.log("Socket disconnected:", socket.id);
+    console.log("Disconnect reason:", reason);
+  });
+});
 
-server.listen(5000, (req, res) => {
-  console.log("ther server is running on the port:5000",)
-})
-
-
+server.listen(5000, () => {
+  console.log("Server running on port 5000");
+});
